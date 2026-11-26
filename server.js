@@ -2,13 +2,12 @@ import express from 'express'
 import { MongoClient, ObjectId } from 'mongodb';
 import cors from 'cors';
 
-// Autorise le tableau de bord (une autre origine) à appeler l'API depuis le navigateur
-app.use(cors({ origin: process.env.CORS_ORIGINE }));
 
 // Création de l'application Express + MIDDLEWARES
 const app = express();
+// Autorise le tableau de bord (une autre origine) à appeler l'API depuis le navigateur
+app.use(cors({ origin: process.env.CORS_ORIGINE }));
 app.use(express.json()); // Permet de lire le JSON envoyé dans le corps des requêtes (POST)
-
 
 // Connexion à MongoDB(ATLAS) depuis Node.js
 const client = new MongoClient(process.env.MONGODB_URI, {
@@ -41,7 +40,7 @@ app.get('/api/sante', (req, res) => {
 // ⚠️ Doit rester AVANT la future route /api/mesures/:id (étape 7)
 app.get('/api/mesures/derniere', async (req, res, next) => {
   try {
-    // On trie du plus récent au plus ancien et on garde le premier document
+    // Trie du plus récent au plus ancien + garde le premier document
     const mesure = await mesures.findOne({}, { sort: { instant_mesure: -1 } });
 
     if (!mesure) {
@@ -196,7 +195,8 @@ app.get('/api/mesures/:id', async (req, res, next) => {
   }
 });
 
-// ------------------------------------------------------------------ POST /api/mesures
+
+//  POST /API/MESURES
 
 // Le dictionnaire de données : type et plage de chaque champ
 const DICTIONNAIRE = {
@@ -230,7 +230,7 @@ function validerMesure(corps) {
     return { champ: 'instant_mesure', message: 'instant_mesure est obligatoire : date ISO attendue (ex. 2026-11-25T21:00:00Z)' };
   }
 
-  // On ne garde QUE les champs du dictionnaire (un champ inconnu est ignoré)
+  // Garde QUE les champs du dictionnaire (un champ inconnu est ignoré)
   const mesure = { reference_capteur: corps.reference_capteur, instant_mesure: instant };
 
   for (const [champ, regle] of Object.entries(DICTIONNAIRE)) {
@@ -332,7 +332,9 @@ app.get('/api/journaux', async (req, res, next) => {
   }
 });
 
-// ------------------------------------------------------------------ gestion des erreurs
+
+
+// GESTION DES ERREURS
 
 // Route inconnue : 404 en JSON (au lieu de la page HTML d'Express)
 app.use((req, res) => {
