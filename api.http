@@ -20,3 +20,15 @@ GET http://localhost:3000/api/mesures?limite=abc
 
 ### Étape 6 : début après fin (400)
 GET http://localhost:3000/api/mesures?debut=2026-11-26T00:00:00Z&fin=2026-11-25T00:00:00Z
+
+### Étape 7 : mesure existante (200)
+GET http://localhost:3000/api/mesures/6b075437fe5969ad17620f20
+
+### Étape 7 : identifiant bien formé mais inexistant (404)
+GET http://localhost:3000/api/mesures/000000000000000000000000
+
+### Étape 7 : identifiant mal formé (400)
+GET http://localhost:3000/api/mesures/abc
+
+### Étape 7 : identifiant de 12 caractères (400, piège de ObjectId.isValid)
+GET http://localhost:3000/api/mesures/abcdefghijkl

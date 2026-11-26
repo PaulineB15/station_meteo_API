@@ -1,5 +1,6 @@
 import express from 'express'
 import { MongoClient } from 'mongodb';
+import { MongoClient, ObjectId } from 'mongodb';
 
 // Création de l'application Express + MIDDLEWARES
 const app = express();
@@ -96,6 +97,28 @@ app.get('/api/mesures', async (req, res, next) => {
       .toArray();
 
     res.json(resultats);
+  } catch (erreur) {
+    next(erreur);
+  }
+});
+
+// GET /api/mesures/:id : une mesure précise
+// ⚠️ Doit rester APRÈS /api/mesures/derniere, sinon "derniere" serait pris pour un identifiant
+app.get('/api/mesures/:id', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    // Un ObjectId MongoDB = exactement 24 caractères hexadécimaux
+    if (!/^[0-9a-fA-F]{24}$/.test(id)) {
+      return res.status(400).json({ erreur: 'Identifiant invalide : 24 caractères hexadécimaux attendus' });
+    }
+
+    const mesure = await mesures.findOne({ _id: new ObjectId(id) });
+
+    if (!mesure) {
+      return res.status(404).json({ erreur: `Aucune mesure avec l'identifiant ${id}` });
+    }
+    res.json(mesure);
   } catch (erreur) {
     next(erreur);
   }
