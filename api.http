@@ -104,3 +104,21 @@ Content-Type: application/json
   "vent_vitesse": 2.1, "vent_direction": 230, "rafale_max": 4.5,
   "precipitation": 0, "luminosite": 12000, "indice_uv": 0.8
 }
+
+### Étape 10 : tous les journaux (200)
+GET http://localhost:3000/api/journaux
+
+### Étape 10 : seulement les rejets (200)
+GET http://localhost:3000/api/journaux?type=rejet_mesure
+
+### Étape 10 : seulement les doublons (200)
+GET http://localhost:3000/api/journaux?type=doublon&limite=5
+
+### Étape 10 : type inconnu (200, liste vide)
+GET http://localhost:3000/api/journaux?type=inexistant
+
+### Étape 10 : type vide (400)
+GET http://localhost:3000/api/journaux?type=
+
+### Étape 10 : limite invalide (400)
+GET http://localhost:3000/api/journaux?limite=abc

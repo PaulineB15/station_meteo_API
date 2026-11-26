@@ -292,6 +292,42 @@ app.post('/api/mesures', async (req, res, next) => {
   }
 });
 
+// GET /api/journaux : les événements tracés, les plus récents d'abord
+// Filtre facultatif : ?type=rejet_mesure  ou  ?type=doublon
+app.get('/api/journaux', async (req, res, next) => {
+  try {
+    const { type, limite } = req.query;
+    const filtre = {};
+
+    // Filtre sur le type d'événement : un seul texte non vide
+    if (type !== undefined) {
+      if (typeof type !== 'string' || type.trim() === '') {
+        return res.status(400).json({ erreur: 'Paramètre "type" invalide : un type d\'événement attendu (ex. rejet_mesure, doublon)' });
+      }
+      filtre.type = type.trim();
+    }
+
+    // Limite : entier entre 1 et 1000, 100 par défaut
+    let nombre = 100;
+    if (limite !== undefined) {
+      nombre = Number(limite);
+      if (!Number.isInteger(nombre) || nombre < 1 || nombre > 1000) {
+        return res.status(400).json({ erreur: 'Paramètre "limite" invalide : entier entre 1 et 1000 attendu' });
+      }
+    }
+
+    const evenements = await journaux
+      .find(filtre)
+      .sort({ instant: -1 }) // les plus récents d'abord
+      .limit(nombre)
+      .toArray();
+
+    res.json(evenements);
+  } catch (erreur) {
+    next(erreur);
+  }
+});
+
 // Démarrage du serveur
 const port = process.env.PORT || 3000;
 app.listen(port, () => {
