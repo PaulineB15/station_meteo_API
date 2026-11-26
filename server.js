@@ -1,5 +1,4 @@
 import express from 'express'
-import { MongoClient } from 'mongodb';
 import { MongoClient, ObjectId } from 'mongodb';
 
 // Création de l'application Express + MIDDLEWARES
@@ -97,6 +96,74 @@ app.get('/api/mesures', async (req, res, next) => {
       .toArray();
 
     res.json(resultats);
+  } catch (erreur) {
+    next(erreur);
+  }
+});
+
+// Lit les paramètres ?debut=...&fin=... et construit le filtre MongoDB.
+// Renvoie { filtre } si tout va bien, ou { erreur } si un paramètre est mal formé.
+function lirePeriode(query) {
+  const { debut, fin } = query;
+  const filtre = {};
+  if (debut === undefined && fin === undefined) return { filtre };
+
+  filtre.instant_mesure = {};
+  if (debut !== undefined) {
+    const dateDebut = new Date(debut);
+    if (isNaN(dateDebut)) return { erreur: 'Paramètre "debut" invalide : date ISO attendue (ex. 2026-11-25T00:00:00Z)' };
+    filtre.instant_mesure.$gte = dateDebut;
+  }
+  if (fin !== undefined) {
+    const dateFin = new Date(fin);
+    if (isNaN(dateFin)) return { erreur: 'Paramètre "fin" invalide : date ISO attendue (ex. 2026-11-25T23:59:59Z)' };
+    filtre.instant_mesure.$lte = dateFin;
+  }
+  if (filtre.instant_mesure.$gte && filtre.instant_mesure.$lte && filtre.instant_mesure.$gte > filtre.instant_mesure.$lte) {
+    return { erreur: 'Le paramètre "debut" doit être antérieur à "fin"' };
+  }
+  return { filtre };
+}
+
+// GET /api/mesures/statistiques : min, max et moyenne sur une période
+// ⚠️ Doit rester AVANT /api/mesures/:id, sinon "statistiques" serait pris pour un identifiant
+app.get('/api/mesures/statistiques', async (req, res, next) => {
+  try {
+    const { filtre, erreur } = lirePeriode(req.query);
+    if (erreur) return res.status(400).json({ erreur });
+
+    const [resultat] = await mesures.aggregate([
+      { $match: filtre },
+      {
+        $group: {
+          _id: null,
+          nombre_mesures: { $sum: 1 },
+          temperature_min: { $min: '$temperature' },
+          temperature_max: { $max: '$temperature' },
+          temperature_moyenne: { $avg: '$temperature' },
+          humidite_min: { $min: '$humidite' },
+          humidite_max: { $max: '$humidite' },
+          humidite_moyenne: { $avg: '$humidite' },
+          vent_vitesse_min: { $min: '$vent_vitesse' },
+          vent_vitesse_max: { $max: '$vent_vitesse' },
+          vent_vitesse_moyenne: { $avg: '$vent_vitesse' },
+        },
+      },
+    ]).toArray();
+
+    // Aucune mesure sur la période : pas d'erreur, mais rien à calculer
+    if (!resultat) {
+      return res.json({ periode: { debut: req.query.debut ?? null, fin: req.query.fin ?? null }, nombre_mesures: 0 });
+    }
+
+    const arrondi = (valeur) => (valeur === null ? null : Math.round(valeur * 100) / 100);
+    res.json({
+      periode: { debut: req.query.debut ?? null, fin: req.query.fin ?? null },
+      nombre_mesures: resultat.nombre_mesures,
+      temperature: { min: resultat.temperature_min, max: resultat.temperature_max, moyenne: arrondi(resultat.temperature_moyenne) },
+      humidite: { min: resultat.humidite_min, max: resultat.humidite_max, moyenne: arrondi(resultat.humidite_moyenne) },
+      vent_vitesse: { min: resultat.vent_vitesse_min, max: resultat.vent_vitesse_max, moyenne: arrondi(resultat.vent_vitesse_moyenne) },
+    });
   } catch (erreur) {
     next(erreur);
   }

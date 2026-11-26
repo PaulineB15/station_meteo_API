@@ -32,3 +32,15 @@ GET http://localhost:3000/api/mesures/abc
 
 ### Étape 7 : identifiant de 12 caractères (400, piège de ObjectId.isValid)
 GET http://localhost:3000/api/mesures/abcdefghijkl
+
+### Étape 8 : statistiques d'une journée (200)
+GET http://localhost:3000/api/mesures/statistiques?debut=2026-11-25T00:00:00Z&fin=2026-11-25T23:59:59Z
+
+### Étape 8 : statistiques sur toute la base (200)
+GET http://localhost:3000/api/mesures/statistiques
+
+### Étape 8 : période sans mesure (200, nombre_mesures = 0)
+GET http://localhost:3000/api/mesures/statistiques?debut=2000-01-01T00:00:00Z&fin=2000-01-02T00:00:00Z
+
+### Étape 8 : date mal formée (400)
+GET http://localhost:3000/api/mesures/statistiques?debut=hier
