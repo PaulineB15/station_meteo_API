@@ -1,0 +1,7 @@
+@base = http://localhost:3000
+
+### Santé de l'API
+GET {{base}}/api/sante
+
+### Étape 5 : dernière mesure (200)
+GET http://localhost:3000/api/mesures/derniere
