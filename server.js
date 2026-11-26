@@ -26,6 +26,7 @@ try {
 
 // Collection des mesures
 const mesures = db.collection('mesures');
+const journaux = db.collection('journaux');
 
 // Routes de l'API
 app.get('/api/sante', (req, res) => {
@@ -186,6 +187,106 @@ app.get('/api/mesures/:id', async (req, res, next) => {
       return res.status(404).json({ erreur: `Aucune mesure avec l'identifiant ${id}` });
     }
     res.json(mesure);
+  } catch (erreur) {
+    next(erreur);
+  }
+});
+
+// ------------------------------------------------------------------ POST /api/mesures
+
+// Le dictionnaire de données : type et plage de chaque champ
+const DICTIONNAIRE = {
+  temperature:            { type: 'decimal', min: -40, max: 85 },
+  humidite:               { type: 'entier',  min: 0,   max: 100 },
+  pression_atmospherique: { type: 'decimal', min: 300, max: 1100 },
+  vent_vitesse:           { type: 'decimal', min: 0,   max: 60 },
+  vent_direction:         { type: 'entier',  min: 0,   max: 359 },
+  rafale_max:             { type: 'decimal', min: 0,   max: 60 },
+  precipitation:          { type: 'decimal', min: 0,   max: 240 },
+  luminosite:             { type: 'entier',  min: 0,   max: 200000 },
+  indice_uv:              { type: 'decimal', min: 0,   max: 15 },
+  pluie_cumul:            { type: 'decimal', min: 0,   max: Infinity, facultatif: true },
+};
+
+// Contrôle le corps reçu. Renvoie { mesure } si tout est valide,
+// ou { champ, message } pour le PREMIER champ en cause.
+function validerMesure(corps) {
+  if (corps === null || typeof corps !== 'object' || Array.isArray(corps)) {
+    return { champ: 'corps', message: 'Le corps doit être un objet JSON' };
+  }
+
+  // reference_capteur : texte de 16 caractères
+  if (typeof corps.reference_capteur !== 'string' || corps.reference_capteur.length !== 16) {
+    return { champ: 'reference_capteur', message: 'reference_capteur est obligatoire : texte de 16 caractères' };
+  }
+
+  // instant_mesure : date ISO valide, stockée en Date (UTC)
+  const instant = typeof corps.instant_mesure === 'string' ? new Date(corps.instant_mesure) : null;
+  if (!instant || isNaN(instant)) {
+    return { champ: 'instant_mesure', message: 'instant_mesure est obligatoire : date ISO attendue (ex. 2026-11-25T21:00:00Z)' };
+  }
+
+  // On ne garde QUE les champs du dictionnaire (un champ inconnu est ignoré)
+  const mesure = { reference_capteur: corps.reference_capteur, instant_mesure: instant };
+
+  for (const [champ, regle] of Object.entries(DICTIONNAIRE)) {
+    const valeur = corps[champ];
+
+    if (valeur === undefined || valeur === null) {
+      if (regle.facultatif) continue;
+      return { champ, message: `${champ} est obligatoire` };
+    }
+    if (typeof valeur !== 'number' || !Number.isFinite(valeur)) {
+      return { champ, message: `${champ} doit être un nombre` };
+    }
+    if (regle.type === 'entier' && !Number.isInteger(valeur)) {
+      return { champ, message: `${champ} doit être un nombre entier` };
+    }
+    if (valeur < regle.min || valeur > regle.max) {
+      const plage = regle.max === Infinity ? `${regle.min} ou plus` : `entre ${regle.min} et ${regle.max}`;
+      return { champ, message: `${champ} hors plage : ${plage} attendu, ${valeur} reçu` };
+    }
+    mesure[champ] = valeur;
+  }
+
+  return { mesure };
+}
+
+app.post('/api/mesures', async (req, res, next) => {
+  try {
+    const { mesure, champ, message } = validerMesure(req.body);
+
+    // 400 : mesure invalide → rien n'est inséré, mais le rejet est tracé dans journaux
+    if (!mesure) {
+      await journaux.insertOne({
+        type: 'rejet_mesure',
+        instant: new Date(),
+        champ,
+        message,
+        donnees_recues: req.body,
+      });
+      return res.status(400).json({ erreur: message, champ });
+    }
+
+    try {
+      const resultat = await mesures.insertOne(mesure);
+      res.status(201)
+        .location(`/api/mesures/${resultat.insertedId}`)
+        .json({ _id: resultat.insertedId, ...mesure });
+    } catch (erreur) {
+      // 11000 = violation de l'index unique (reference_capteur + instant_mesure) : doublon
+      if (erreur.code === 11000) {
+        await journaux.insertOne({
+          type: 'doublon',
+          instant: new Date(),
+          message: 'Mesure déjà enregistrée',
+          reference_capteur: mesure.reference_capteur,
+          instant_mesure: mesure.instant_mesure,
+        });
+        return res.status(409).json({ erreur: 'Cette mesure existe déjà (même capteur, même instant)' });
+      }
+      throw erreur;
+    }
   } catch (erreur) {
     next(erreur);
   }

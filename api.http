@@ -44,3 +44,63 @@ GET http://localhost:3000/api/mesures/statistiques?debut=2000-01-01T00:00:00Z&fi
 
 ### Étape 8 : date mal formée (400)
 GET http://localhost:3000/api/mesures/statistiques?debut=hier
+
+### Étape 9 : mesure valide (201)
+POST http://localhost:3000/api/mesures
+Content-Type: application/json
+
+{
+  "reference_capteur": "9B85D927590B5B28",
+  "instant_mesure": "2026-11-26T10:00:00Z",
+  "temperature": 8.4, "humidite": 85, "pression_atmospherique": 1003.2,
+  "vent_vitesse": 2.1, "vent_direction": 230, "rafale_max": 4.5,
+  "precipitation": 0, "pluie_cumul": 4013.2, "luminosite": 12000, "indice_uv": 0.8
+}
+
+### Étape 9 : la même mesure, une deuxième fois (409)
+POST http://localhost:3000/api/mesures
+Content-Type: application/json
+
+{
+  "reference_capteur": "9B85D927590B5B28",
+  "instant_mesure": "2026-11-26T10:00:00Z",
+  "temperature": 8.4, "humidite": 85, "pression_atmospherique": 1003.2,
+  "vent_vitesse": 2.1, "vent_direction": 230, "rafale_max": 4.5,
+  "precipitation": 0, "pluie_cumul": 4013.2, "luminosite": 12000, "indice_uv": 0.8
+}
+
+### Étape 9 : pression hors plage (400)
+POST http://localhost:3000/api/mesures
+Content-Type: application/json
+
+{
+  "reference_capteur": "9B85D927590B5B28",
+  "instant_mesure": "2026-11-26T11:00:00Z",
+  "temperature": 8.4, "humidite": 85, "pression_atmospherique": 10105,
+  "vent_vitesse": 2.1, "vent_direction": 230, "rafale_max": 4.5,
+  "precipitation": 0, "luminosite": 12000, "indice_uv": 0.8
+}
+
+### Étape 9 : humidité non entière (400)
+POST http://localhost:3000/api/mesures
+Content-Type: application/json
+
+{
+  "reference_capteur": "9B85D927590B5B28",
+  "instant_mesure": "2026-11-26T11:00:00Z",
+  "temperature": 8.4, "humidite": 2.5, "pression_atmospherique": 1003.2,
+  "vent_vitesse": 2.1, "vent_direction": 230, "rafale_max": 4.5,
+  "precipitation": 0, "luminosite": 12000, "indice_uv": 0.8
+}
+
+### Étape 9 : champ obligatoire manquant, sans temperature (400)
+POST http://localhost:3000/api/mesures
+Content-Type: application/json
+
+{
+  "reference_capteur": "9B85D927590B5B28",
+  "instant_mesure": "2026-11-26T11:00:00Z",
+  "humidite": 85, "pression_atmospherique": 1003.2,
+  "vent_vitesse": 2.1, "vent_direction": 230, "rafale_max": 4.5,
+  "precipitation": 0, "luminosite": 12000, "indice_uv": 0.8
+}
