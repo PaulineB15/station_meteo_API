@@ -5,3 +5,18 @@ GET {{base}}/api/sante
 
 ### Étape 5 : dernière mesure (200)
 GET http://localhost:3000/api/mesures/derniere
+
+### Étape 6 : mesures d'une période (200)
+GET http://localhost:3000/api/mesures?debut=2026-11-25T00:00:00Z&fin=2026-11-25T23:59:59Z&limite=10
+
+### Étape 6 : sans paramètre, les 100 dernières (200)
+GET http://localhost:3000/api/mesures
+
+### Étape 6 : date mal formée (400)
+GET http://localhost:3000/api/mesures?debut=hier
+
+### Étape 6 : limite invalide (400)
+GET http://localhost:3000/api/mesures?limite=abc
+
+### Étape 6 : début après fin (400)
+GET http://localhost:3000/api/mesures?debut=2026-11-26T00:00:00Z&fin=2026-11-25T00:00:00Z
