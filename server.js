@@ -1,5 +1,9 @@
 import express from 'express'
 import { MongoClient, ObjectId } from 'mongodb';
+import cors from 'cors';
+
+// Autorise le tableau de bord (une autre origine) à appeler l'API depuis le navigateur
+app.use(cors({ origin: process.env.CORS_ORIGINE }));
 
 // Création de l'application Express + MIDDLEWARES
 const app = express();
@@ -326,6 +330,25 @@ app.get('/api/journaux', async (req, res, next) => {
   } catch (erreur) {
     next(erreur);
   }
+});
+
+// ------------------------------------------------------------------ gestion des erreurs
+
+// Route inconnue : 404 en JSON (au lieu de la page HTML d'Express)
+app.use((req, res) => {
+  res.status(404).json({ erreur: `Route inconnue : ${req.method} ${req.path}` });
+});
+
+// Gestionnaire d'erreurs commun : reçoit tout ce qui passe par next(erreur)
+app.use((erreur, req, res, next) => {
+  // JSON mal formé dans le corps (virgule en trop, guillemet manquant…) : faute du client
+  if (erreur.type === 'entity.parse.failed') {
+    return res.status(400).json({ erreur: 'Corps de requête invalide : JSON mal formé' });
+  }
+
+  // Tout le reste : on garde le détail dans le terminal, le client ne voit qu'un message générique
+  console.error(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl} :`, erreur);
+  res.status(500).json({ erreur: 'Erreur interne du serveur' });
 });
 
 // Démarrage du serveur

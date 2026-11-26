@@ -122,3 +122,16 @@ GET http://localhost:3000/api/journaux?type=
 
 ### Étape 10 : limite invalide (400)
 GET http://localhost:3000/api/journaux?limite=abc
+
+### Étape 11 : route inconnue (404 en JSON)
+GET http://localhost:3000/api/inexistante
+
+### Étape 11 : JSON mal formé (400)
+POST http://localhost:3000/api/mesures
+Content-Type: application/json
+
+{ "reference_capteur": "9B85D927590B5B28", }
+
+### Étape 11 : CORS, l'en-tête Access-Control-Allow-Origin doit apparaître dans la réponse
+GET http://localhost:3000/api/sante
+Origin: http://localhost:5173
